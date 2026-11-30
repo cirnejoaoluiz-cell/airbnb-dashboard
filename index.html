@@ -893,14 +893,16 @@ tbody tr:hover td { background: var(--surface-2); }
 .pr-table td { padding: 12px 4px; border-bottom: 1px solid #ddd; color: #222; background: #fff; }
 .pr-table td:last-child { text-align: right; font-weight: 700; }
 .pr-table tr.pr-total td { border-top: 2px solid #222; border-bottom: none; font-size: 17px; padding-top: 16px; }
+.pr-chart-wrap { margin: 28px 0; text-align: center; }
+.pr-chart-wrap canvas { max-width: 100%; height: auto !important; }
 .pr-footer { margin-top: 40px; font-size: 11px; color: #888; text-align: center; }
 
 @media print {
-  body * { visibility: hidden; }
-  #printReport, #printReport * { visibility: visible; }
+  html, body { background: #fff !important; height: auto !important; }
+  body > *:not(#printReport) { display: none !important; }
   #printReport {
     display: block;
-    position: absolute; top: 0; left: 0; width: 100%;
+    position: static; width: 100%;
     padding: 24px; color: #111; background: #fff;
   }
 }
@@ -2373,6 +2375,14 @@ function gerarApuradoPDF() {
     ['Outros', R$(row.outros)],
   ];
 
+  const despesasItens = [
+    { label: 'Comissão',   valor: row.comissao,   cor: '#3d7eff' },
+    { label: 'Limpeza',    valor: row.limpeza,    cor: '#ff8a3d' },
+    { label: 'Lavanderia', valor: row.lavanderia, cor: '#7ea6ff' },
+    { label: 'Outros',     valor: row.outros,     cor: '#b9cdfb' },
+  ].filter(item => item.valor > 0);
+  const temGrafico = despesasItens.length > 0;
+
   document.getElementById('printReport').innerHTML = `
     <div class="pr-header">
       <h1>Apurado Mensal — ${imovel.toUpperCase()}</h1>
@@ -2382,11 +2392,32 @@ function gerarApuradoPDF() {
       ${linhas.map(([label, valor]) => `<tr><td>${label}</td><td>${valor}</td></tr>`).join('')}
       <tr class="pr-total"><td>Lucro Líquido</td><td>${R$(row.liquido)}</td></tr>
     </table>
+    ${temGrafico ? '<div class="pr-chart-wrap"><canvas id="printChart" width="560" height="280"></canvas></div>' : ''}
     <p class="pr-footer">Gerado em ${new Date().toLocaleString('pt-BR')} — HostDesk</p>
   `;
 
+  destroyChart('printReportChart');
+  if (temGrafico) {
+    charts.printReportChart = new Chart(document.getElementById('printChart'), {
+      type: 'doughnut',
+      data: {
+        labels: despesasItens.map(i => `${i.label} — ${R$(i.valor)}`),
+        datasets: [{ data: despesasItens.map(i => i.valor), backgroundColor: despesasItens.map(i => i.cor), borderWidth: 0 }]
+      },
+      options: {
+        responsive: false,
+        animation: false,
+        cutout: '62%',
+        plugins: {
+          title: { display: true, text: 'Composição das Despesas', color: '#333', font: { size: 14, weight: '600' }, padding: { bottom: 12 } },
+          legend: { position: 'bottom', labels: { boxWidth: 10, usePointStyle: true, pointStyle: 'circle', padding: 14, font: { size: 12 }, color: '#555' } }
+        }
+      }
+    });
+  }
+
   haptic(10);
-  window.print();
+  requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
 }
 
 // ── Novo Lançamento: seletor Receita/Despesa ─────────────
