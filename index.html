@@ -2301,7 +2301,7 @@ function renderMesMes() {
   Object.entries(_lancamentos)
     .filter(([, l]) => l.imovel === imovel && l.mes === mes)
     .forEach(([id, l]) => {
-      const dataFmt = l.data ? l.data.split('-').reverse().join('/') : '—';
+      const dataFmt = l.data ? l.data.split('-').slice(1).reverse().join('/') : '—';
       const entrada = l.tipo === 'entrada' ? l.valor : 0;
       const saida   = l.tipo === 'saida'   ? l.valor : 0;
       rows.push({ data: dataFmt, motivo: l.motivo, categoria: CAT_LABEL[l.categoria] || l.categoria, entrada, saida, fonte: 'manual', id });
