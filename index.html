@@ -1003,6 +1003,11 @@ tbody tr:hover td { background: var(--surface-2); }
 
     <!-- ── GERAL ── -->
     <div class="tab-pane active" id="tab-geral">
+      <div class="mm-filters">
+        <span class="mm-label">Ano:</span>
+        <select class="ano-select" onchange="setAnoSelecionado(this.value)"></select>
+      </div>
+
       <div class="kpi-grid" id="kpiCards"></div>
 
       <div class="charts-row">
@@ -1066,6 +1071,11 @@ tbody tr:hover td { background: var(--surface-2); }
 
     <!-- ── COMISSÕES ── -->
     <div class="tab-pane" id="tab-comissoes">
+      <div class="mm-filters">
+        <span class="mm-label">Ano:</span>
+        <select class="ano-select" onchange="setAnoSelecionado(this.value)"></select>
+      </div>
+
       <div class="table-card">
         <h3>Comissões por Mês e Imóvel</h3>
         <table>
@@ -1785,24 +1795,42 @@ function animateNumber(el, from, to, formatFn, duration = 650) {
   requestAnimationFrame(frame);
 }
 
-// Um mês (ex.: "out/26") é do ano corrente e já aconteceu ou está em
-// curso — nem é de um ano passado, nem é uma reserva futura já lançada
-// no Calendário? Usado em toda a Visão Geral (KPIs e os 3 gráficos) pra
-// somar só "esse ano, até o mês atual" — igual à aba Comissões, que
-// também só mostra o ano corrente.
+// Ano escolhido no seletor "Ano:" da Visão Geral/Comissões — começa no
+// ano corrente, mas o usuário pode trocar pra revisar anos anteriores.
+let _anoSelecionado = new Date().getFullYear();
+
+function populateAnoSelects() {
+  const anoAtual = new Date().getFullYear();
+  const opts = [];
+  for (let a = anoAtual; a >= anoAtual - 4; a--) opts.push(a);
+  const html = opts.map(a => `<option value="${a}">${a}</option>`).join('');
+  document.querySelectorAll('.ano-select').forEach(el => { el.innerHTML = html; el.value = _anoSelecionado; });
+}
+
+function setAnoSelecionado(ano) {
+  _anoSelecionado = parseInt(ano, 10);
+  document.querySelectorAll('.ano-select').forEach(el => { el.value = _anoSelecionado; });
+  if (_dashData) update(_dashData);
+}
+
+// Um mês (ex.: "out/26") é do ano escolhido no seletor e, se for o ano
+// corrente, já aconteceu ou está em curso (não conta reserva futura já
+// lançada no Calendário) — se for um ano passado, conta o ano inteiro.
+// Usado em toda a Visão Geral (KPIs e os 3 gráficos) e na aba Comissões.
 function dentroDoMesAtual(mes) {
   const mesesPt2 = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
   const now2 = new Date();
   const idxAtual2 = now2.getMonth();
-  const anoAtual2 = now2.getFullYear();
+  const anoReal2 = now2.getFullYear();
   if (!mes) return false;
   const partes = mes.toLowerCase().split('/');
   const mesStr = partes[0].trim().substring(0, 3);
-  const anoRaw = partes[1] ? parseInt(partes[1].trim()) : anoAtual2;
+  const anoRaw = partes[1] ? parseInt(partes[1].trim()) : anoReal2;
   const ano = anoRaw < 100 ? 2000 + anoRaw : anoRaw;
   const idx = mesesPt2.indexOf(mesStr);
   if (idx < 0) return true;
-  return ano === anoAtual2 && idx <= idxAtual2;
+  if (ano !== _anoSelecionado) return false;
+  return _anoSelecionado < anoReal2 || idx <= idxAtual2;
 }
 
 function renderKPIs(data) {
@@ -2059,9 +2087,9 @@ function renderTablePN(data) {
 function renderTableComissoes(data) {
   const mesesOrdem = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
   const now    = new Date();
-  const anoStr = String(now.getFullYear()).slice(-2);
+  const anoStr = String(_anoSelecionado).slice(-2);
 
-  // Gera todos os 12 meses do ano atual
+  // Gera todos os 12 meses do ano escolhido no seletor
   const rows = mesesOrdem.map((m, idx) => {
     const mesKey = `${m}/${anoStr}`;
 
@@ -2081,8 +2109,10 @@ function renderTableComissoes(data) {
     return { mes: mesKey, smg: smgVal, pipa: pipaVal, pn: pnVal, pipaIds, idx };
   });
 
-  // Mostra apenas meses até o atual (ou com dados)
-  const visibles = rows.filter(r => r.idx <= now.getMonth() || r.smg > 0 || r.pipa > 0 || r.pn > 0);
+  // Mostra o ano inteiro se for um ano passado; se for o ano corrente,
+  // só até o mês atual (ou qualquer mês que já tenha dados)
+  const anoPassado = _anoSelecionado < now.getFullYear();
+  const visibles = rows.filter(r => anoPassado || r.idx <= now.getMonth() || r.smg > 0 || r.pipa > 0 || r.pn > 0);
 
   document.getElementById('bodyComissoes').innerHTML = visibles.length
     ? visibles.map(r => `
@@ -3140,6 +3170,7 @@ setInterval(atualizarRelogioStatus, 1000);
 
 // ── Firebase listeners ────────────────────────────────────
 try { populateMesSelects(); } catch(e) { console.warn('populateMesSelects error:', e); }
+try { populateAnoSelects(); } catch(e) { console.warn('populateAnoSelects error:', e); }
 
 db.ref('/lancamentos').on('value', snap => {
   _lancamentos = snap.val() || {};
