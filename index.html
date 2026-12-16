@@ -1801,9 +1801,8 @@ let _anoSelecionado = new Date().getFullYear();
 
 function populateAnoSelects() {
   const anoAtual = new Date().getFullYear();
-  const opts = [];
-  for (let a = anoAtual; a >= anoAtual - 4; a--) opts.push(a);
-  const html = opts.map(a => `<option value="${a}">${a}</option>`).join('');
+  const opts = [anoAtual - 1, anoAtual, anoAtual + 1];
+  const html = opts.map(a => `<option value="${a}">${String(a).slice(-2)}</option>`).join('');
   document.querySelectorAll('.ano-select').forEach(el => { el.innerHTML = html; el.value = _anoSelecionado; });
 }
 
